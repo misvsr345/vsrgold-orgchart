@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VSR Gold – Staff Hierarchy</title>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Nunito:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --p1:#1E0A40;--p2:#2D1260;--p3:#3D1870;--p4:#4A2080;
+  --p5:#6A3AA8;--p6:#8A5DC8;--p7:#C4A8E8;--p8:#E8D8F8;
+  --p9:#F5EFFE;--bg:#F8F4FF;--gold:#D4AF37;--gold2:#F0D060;--td:#1E0A40;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'Nunito',sans-serif;background:var(--bg);min-height:100vh;
+  background-image:radial-gradient(ellipse at 50% 0%,#e8d8f8 0%,#f8f4ff 70%);}
+
+/* LOADING */
+.loading-screen{position:fixed;inset:0;background:var(--bg);z-index:200;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;}
+.loading-screen.hide{display:none;}
+.loading-spinner{width:44px;height:44px;border:3px solid var(--p7);border-top-color:var(--p4);border-radius:50%;animation:spin .8s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg);}}
+.loading-text{font-family:'Cinzel',serif;font-size:.85rem;color:var(--p3);letter-spacing:.1em;}
+
+.hdr{text-align:center;padding:26px 16px 16px;}
+.hdr .crown{font-size:1.8rem;display:block;margin-bottom:4px;}
+.hdr h1{font-family:'Cinzel',serif;font-size:2rem;color:var(--p2);letter-spacing:.14em;}
+.hdr p{font-size:.78rem;color:var(--p5);margin-top:5px;letter-spacing:.05em;}
+.hdr .divider{width:160px;height:2px;background:linear-gradient(90deg,transparent,var(--gold),transparent);margin:12px auto 0;}
+
+.sync-bar{text-align:center;padding:4px 16px 2px;font-size:.68rem;min-height:22px;transition:color .3s;}
+.sync-bar.connecting{color:var(--p5);}
+.sync-bar.synced{color:#15803d;}
+.sync-bar.syncing{color:#b45309;}
+.sync-bar.error{color:#b91c1c;}
+
+.access-bar{text-align:center;padding:6px 16px;}
+.badge{display:inline-flex;align-items:center;gap:6px;padding:5px 16px;border-radius:20px;font-weight:700;font-size:.72rem;letter-spacing:.04em;}
+.badge .dot{width:7px;height:7px;border-radius:50%;background:currentColor;opacity:.8;}
+.badge-view{background:var(--p9);color:var(--p3);border:1.5px solid var(--p7);}
+.badge-admin{background:linear-gradient(90deg,var(--p2),var(--p3));color:#ECD8FF;border:1.5px solid var(--gold);}
+
+.toolbar{display:flex;justify-content:center;align-items:center;gap:10px;padding:8px 16px 16px;flex-wrap:wrap;}
+.btn{font-family:'Nunito',sans-serif;font-size:.78rem;font-weight:700;padding:7px 16px;border-radius:20px;cursor:pointer;border:none;transition:all .2s;letter-spacing:.04em;}
+.btn-login{background:var(--p9);color:var(--p3);border:1.5px solid var(--p7);}
+.btn-login:hover{background:var(--p8);}
+.btn-add{background:var(--p4);color:#fff;border:1.5px solid var(--p6);}
+.btn-add:hover{background:var(--p5);}
+.btn-logout{background:#fee2e2;color:#b91c1c;border:1.5px solid #fca5a5;font-size:.72rem;padding:5px 12px;}
+.btn-logout:hover{background:#fca5a5;}
+.btn-print{background:var(--p2);color:#ECD8FF;border:1.5px solid var(--p6);}
+.btn-print:hover{background:var(--p3);}
+.admin-tools{display:none;gap:8px;align-items:center;}
+.admin-tools.show{display:flex;}
+
+.org-wrapper{overflow-x:auto;padding:0 20px 60px;}
+.org{display:flex;flex-direction:column;align-items:center;}
+.vline{width:2px;min-height:20px;background:linear-gradient(to bottom,var(--p6),var(--p5));opacity:.6;margin:0 auto;}
+.sec-lbl{font-family:'Cinzel',serif;font-size:.55rem;letter-spacing:.12em;color:var(--p5);text-transform:uppercase;text-align:center;margin:3px 0 2px;}
+
+.node{position:relative;display:inline-flex;flex-direction:column;align-items:center;cursor:pointer;margin:2px;}
+.card{border-radius:10px;padding:10px 14px;text-align:center;min-width:118px;max-width:148px;
+  transition:transform .18s,box-shadow .18s;position:relative;overflow:hidden;}
+.card::after{content:'';position:absolute;inset:0;background:linear-gradient(135deg,rgba(255,255,255,.08),transparent);pointer-events:none;}
+.card:hover{transform:translateY(-3px);}
+.cname{font-family:'Cinzel',serif;font-size:.68rem;font-weight:700;line-height:1.35;}
+.crole{font-size:.58rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;margin-top:5px;border-top:1px solid rgba(255,255,255,.2);padding-top:5px;}
+.csector{font-size:.5rem;background:rgba(255,255,255,.18);border-radius:20px;padding:1px 6px;margin-top:3px;display:inline-block;letter-spacing:.04em;}
+.edit-icon{position:absolute;top:4px;right:5px;font-size:.6rem;opacity:0;transition:opacity .18s;
+  background:rgba(255,255,255,.28);border-radius:50%;width:16px;height:16px;
+  display:none;align-items:center;justify-content:center;line-height:1;}
+.admin-mode .edit-icon{display:flex;}
+.admin-mode .card:hover .edit-icon{opacity:1;}
+
+.tier-dir{background:var(--p1);border:2px solid var(--gold);box-shadow:0 6px 28px rgba(212,175,55,.3);}
+.tier-dir .cname{color:#ECD8FF;font-size:.9rem;}.tier-dir .crole{color:var(--gold2);}
+.tier-stm{background:var(--p2);border:1.8px solid var(--p6);box-shadow:0 5px 20px rgba(74,32,128,.4);}
+.tier-stm .cname{color:#E8D4FF;font-size:.82rem;}.tier-stm .crole{color:var(--p7);}
+.tier-mgr{background:var(--p3);border:1.5px solid var(--p7);}
+.tier-mgr .cname{color:#F0E0FF;font-size:.76rem;}.tier-mgr .crole{color:var(--p7);}
+.tier-mis{background:var(--p8);border:1.8px solid var(--p6);}
+.tier-mis .cname{color:var(--p2);}.tier-mis .crole{color:var(--p4);border-color:#8A5DC855;}
+.tier-mid{background:var(--p9);border:1.5px solid var(--p7);}
+.tier-mid .cname{color:var(--td);}.tier-mid .crole{color:var(--p4);border-color:var(--p7);}
+.tier-sup{background:#FAF6FF;border:1.5px solid var(--p8);}
+.tier-sup .cname{color:var(--p3);font-size:.63rem;}.tier-sup .crole{color:var(--p5);border-color:var(--p8);}
+
+/* OVERLAY / MODAL */
+.overlay{position:fixed;inset:0;background:rgba(30,10,64,.55);backdrop-filter:blur(4px);
+  z-index:100;display:flex;align-items:center;justify-content:center;
+  opacity:0;pointer-events:none;transition:opacity .25s;}
+.overlay.show{opacity:1;pointer-events:all;}
+.modal{background:#fff;border-radius:16px;padding:28px 26px 22px;max-width:460px;width:90%;
+  position:relative;box-shadow:0 20px 60px rgba(74,32,128,.35);
+  transform:translateY(20px);transition:transform .25s;max-height:88vh;overflow-y:auto;}
+.overlay.show .modal{transform:translateY(0);}
+.modal-close{position:absolute;top:12px;right:14px;font-size:1.2rem;cursor:pointer;color:var(--p5);background:none;border:none;}
+.modal h2{font-family:'Cinzel',serif;font-size:1.05rem;color:var(--p2);margin-bottom:6px;}
+.tag{display:inline-block;font-size:.7rem;font-weight:700;padding:3px 10px;border-radius:20px;margin:2px 2px 0;}
+.tag-role{background:var(--p8);color:var(--p3);}
+.tag-sector{background:var(--gold);color:var(--p1);}
+.tag-admin{background:linear-gradient(90deg,var(--p2),var(--p3));color:#ECD8FF;}
+.modal label{font-size:.75rem;font-weight:700;color:var(--p3);display:block;margin:9px 0 3px;}
+.modal input,.modal select,.modal textarea{
+  width:100%;padding:8px 10px;border:1.5px solid var(--p7);border-radius:8px;
+  font-family:'Nunito',sans-serif;font-size:.82rem;color:var(--td);
+  background:var(--p9);outline:none;transition:border .15s;}
+.modal input:focus,.modal select:focus,.modal textarea:focus{border-color:var(--p5);}
+.modal textarea{resize:vertical;min-height:66px;}
+.modal-btns{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap;}
+.modal-btns .btn{flex:1;min-width:80px;}
+.btn-save{background:var(--p4);color:#fff;}.btn-save:hover{background:var(--p5);}
+.btn-delete{background:#fee2e2;color:#b91c1c;border:1.5px solid #fca5a5;}.btn-delete:hover{background:#fca5a5;}
+.btn-cancel{background:var(--p9);color:var(--p3);border:1.5px solid var(--p7);}.btn-cancel:hover{background:var(--p8);}
+
+.view-info{background:var(--p9);border-radius:10px;padding:14px;margin-top:12px;}
+.vi-row{display:flex;align-items:flex-start;gap:8px;margin-bottom:8px;font-size:.78rem;}
+.vi-label{font-weight:700;color:var(--p3);min-width:100px;flex-shrink:0;}
+.vi-val{color:var(--td);line-height:1.5;}
+.resp-view-list{list-style:none;padding:0;}
+.resp-view-list li{padding:3px 0;font-size:.76rem;color:var(--td);}
+.resp-view-list li::before{content:'◈ ';color:var(--p6);}
+.resp-row{display:flex;gap:5px;flex-wrap:wrap;margin-top:4px;}
+.resp-chip{background:var(--p8);color:var(--p3);font-size:.64rem;font-weight:700;
+  padding:3px 8px;border-radius:20px;display:flex;align-items:center;gap:3px;}
+.resp-chip button{background:none;border:none;cursor:pointer;color:var(--p5);font-size:.7rem;line-height:1;}
+.resp-input-row{display:flex;gap:6px;margin-top:6px;}
+.resp-input-row input{flex:1;}
+.resp-input-row button{background:var(--p4);color:#fff;border:none;border-radius:8px;padding:0 13px;cursor:pointer;font-size:.85rem;}
+
+.login-box{text-align:center;}
+.login-box .lock-icon{font-size:2.6rem;margin-bottom:6px;}
+.login-err{color:#b91c1c;font-size:.72rem;margin-top:7px;display:none;}
+.login-err.show{display:block;}
+
+.legend-panel{display:none;background:#fff;border:1.5px solid var(--p7);border-radius:12px;
+  padding:14px 18px;max-width:480px;margin:0 auto 12px;box-shadow:0 4px 18px rgba(106,58,168,.1);}
+.legend-panel.show{display:block;}
+.legend-panel h3{font-family:'Cinzel',serif;font-size:.75rem;color:var(--p3);margin-bottom:10px;}
+.legend-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px;}
+.l-item{display:flex;align-items:center;gap:6px;font-size:.68rem;color:var(--p3);}
+.l-dot{width:12px;height:12px;border-radius:3px;flex-shrink:0;}
+
+/* PRINT */
+@media print {
+  @page{size:A4 landscape;margin:8mm 10mm;}
+  body{background:#fff !important;background-image:none !important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+  .loading-screen,.sync-bar,.access-bar,.toolbar,.legend-panel,.overlay{display:none !important;}
+  .org-wrapper{overflow:visible !important;padding:0 !important;}
+  .card{-webkit-print-color-adjust:exact;print-color-adjust:exact;break-inside:avoid;min-width:80px !important;max-width:100px !important;padding:5px 7px !important;}
+  .sales-grid{display:grid !important;grid-template-columns:repeat(2,1fr) !important;gap:3px !important;}
+  .vline{min-height:12px !important;}
+  .cname{font-size:.58rem !important;}.crole{font-size:.48rem !important;}.csector{font-size:.4rem !important;}
+}
+</style>
+</head>
+<body>
+
+<div class="loading-screen" id="loadingScreen">
+  <div class="loading-spinner"></div>
+  <div class="loading-text">♛ VSR Gold Loading...</div>
+</div>
+
+<div class="hdr">
+  <span class="crown">♛</span>
+  <h1>VSR Gold</h1>
+  <p>Bada Bazar, Berhampur – 760002 &nbsp;|&nbsp; 8117879916</p>
+  <div class="divider"></div>
+</div>
+
+<div class="sync-bar connecting" id="syncBar">🔄 Connecting...</div>
+
+<div class="access-bar">
+  <span class="badge badge-view" id="accessBadge">
+    <span class="dot"></span>
+    <span id="accessLabel">👁 View Only Mode</span>
+  </span>
+</div>
+
+<div class="toolbar">
+  <button class="btn btn-login" id="btnLogin" onclick="openLoginModal()">🔐 Admin Login</button>
+  <div class="admin-tools" id="adminTools">
+    <button class="btn btn-add" onclick="openAddModal()">＋ Add Employee</button>
+    <button class="btn btn-logout" onclick="doLogout()">Logout</button>
+  </div>
+  <button class="btn btn-login" onclick="toggleLegend()">🎨 Legend</button>
+  <button class="btn btn-print" onclick="window.print()">🖨 Print A4</button>
+</div>
+
+<div class="legend-panel" id="legendPanel">
+  <h3>Tier Legend</h3>
+  <div class="legend-grid">
+    <div class="l-item"><div class="l-dot" style="background:#1E0A40;border:2px solid #D4AF37"></div>Director</div>
+    <div class="l-item"><div class="l-dot" style="background:#2D1260;border:2px solid #8A5DC8"></div>Store Manager</div>
+    <div class="l-item"><div class="l-dot" style="background:#3D1870;border:2px solid #C4A8E8"></div>Floor/Asst Mgr</div>
+    <div class="l-item"><div class="l-dot" style="background:#E8D8F8;border:1.8px solid #8A5DC8"></div>MIS / Senior</div>
+    <div class="l-item"><div class="l-dot" style="background:#F5EFFE;border:1.5px solid #C4A8E8"></div>Mid-level Staff</div>
+    <div class="l-item"><div class="l-dot" style="background:#FAF6FF;border:1.5px solid #E8D8F8"></div>Support Staff</div>
+  </div>
+</div>
+
+<div class="org-wrapper">
+  <div class="org" id="orgTree"></div>
+</div>
+
+<div style="text-align:center;padding-bottom:30px;font-size:.7rem;color:var(--p5);letter-spacing:.06em;">
+  <span style="font-family:'Cinzel',serif;color:var(--p2);font-weight:700;">VSR GOLD</span>
+  &nbsp;·&nbsp; Bada Bazar, Berhampur &nbsp;·&nbsp; Ph: 8117879916
+</div>
+
+<div class="overlay" id="overlay" onclick="closeModal(event)">
+  <div class="modal">
+    <button class="modal-close" onclick="closeOverlay()">✕</button>
+    <div id="modalContent"></div>
+  </div>
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getDatabase, ref, set, onValue } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+
+// ── FIREBASE CONFIG ──────────────────────────────────────────────────────────
+const firebaseConfig = {
+  apiKey: "AIzaSyCAVCKnbcNwCQX6MPxo4nU6xWYQ_qCSVao",
+  authDomain: "vsrgold-ecce3.firebaseapp.com",
+  databaseURL: "https://vsrgold-ecce3-default-rtdb.firebaseio.com",
+  projectId: "vsrgold-ecce3",
+  storageBucket: "vsrgold-ecce3.firebasestorage.app",
+  messagingSenderId: "479414107022",
+  appId: "1:479414107022:web:b107e44726e66f4c52c2df"
+};
+
+const app  = initializeApp(firebaseConfig);
+const db   = getDatabase(app);
+const auth = getAuth(app);
+const orgRef = ref(db, 'orgchart');
+
+// ── STATE ────────────────────────────────────────────────────────────────────
+let isAdmin = false;
+let currentEditId = null;
+let nextId = 200;
+let org = null;
+
+// ── DEFAULT DATA ─────────────────────────────────────────────────────────────
+const defaultOrg = {
+  id:1,name:"Anil Deshmukh",role:"Director",sector:"Management",tier:"dir",
+  responsibilities:["Overall business strategy","Final approvals","Investor & partner relations","Store performance review"],
+  children:[{
+    id:2,name:"Swapnil Shirke",role:"Store Manager",sector:"Management",tier:"stm",
+    responsibilities:["Day-to-day store operations","Staff oversight","P&L accountability","Weekly reporting to Director"],
+    children:[
+      {id:3,name:"Akshaya Kumar Sahu",role:"Floor / Retail Manager",sector:"Retail",tier:"mgr",
+       responsibilities:["Floor operations & visual merchandising","Retail team management","Customer experience quality","Daily sales monitoring"],
+       children:[
+         {id:10,name:"Malleswara Nayako",role:"MIS Executive",sector:"Admin",tier:"mis",responsibilities:["Management information systems","Daily/weekly data reporting","Sales analytics & dashboards","Inventory tracking"],children:[]},
+         {id:11,name:"Reena Sahu",role:"Executive Assistant",sector:"Admin",tier:"mid",responsibilities:["Administrative support","Scheduling & calendar management","Correspondence & documentation"],children:[]},
+         {id:12,name:"Papina Behera",role:"Accountant Executive",sector:"Admin",tier:"mid",responsibilities:["Accounts management","Billing & invoicing","Financial records maintenance","Petty cash handling"],children:[]},
+         {id:20,name:"Nehalata Swain",role:"CRM Executive",sector:"CRM",tier:"mid",responsibilities:["Customer relationship management","Loyalty program management","Customer grievance handling"],
+          children:[{id:21,name:"Kashis Maharana",role:"CRM Executive",sector:"CRM",tier:"mid",responsibilities:["Customer data entry & updates","Follow-up calls","Customer feedback collection"],children:[]}]},
+         {id:30,name:"Ritanjali Sahu",role:"Sales Executive",sector:"Sales",tier:"mid",responsibilities:["Retail gold & jewellery sales","Customer assistance & product demos","Achieving daily sales targets"],children:[]},
+         {id:31,name:"Abani Kumar Bhukta",role:"Sales Executive",sector:"Sales",tier:"mid",responsibilities:["Retail gold & jewellery sales","Customer assistance","Product knowledge & upselling"],children:[]},
+         {id:32,name:"Kunima Mishra",role:"Sales Executive",sector:"Sales",tier:"mid",responsibilities:["Retail sales","Customer assistance","Display & stock maintenance"],children:[]},
+         {id:33,name:"Kahnu Charan Maharana",role:"Sales Executive",sector:"Sales",tier:"mid",responsibilities:["Retail sales","Customer assistance","Counter management"],children:[]},
+         {id:34,name:"Sila Kumari Nayak",role:"Sales Executive",sector:"Sales",tier:"mid",responsibilities:["Retail sales","Customer assistance","Gift wrapping & packaging"],children:[]},
+         {id:35,name:"Shishir Kumar Behera",role:"Sales Executive",sector:"Sales",tier:"mid",responsibilities:["Retail sales","Customer assistance","Stock replenishment"],children:[]},
+         {id:36,name:"Sagari Behera",role:"Sales Associate",sector:"Sales",tier:"mid",responsibilities:["Assist Sales Executives","Stock arrangement & display","Customer greeting"],children:[]},
+         {id:37,name:"Puja Sethi",role:"Sales Associate",sector:"Sales",tier:"mid",responsibilities:["Assist Sales Executives","Stock arrangement","Trial & billing support"],children:[]},
+         {id:38,name:"K Anjali Achary",role:"Sales Associate",sector:"Sales",tier:"mid",responsibilities:["Assist Sales Executives","Customer support","Counter cleanliness"],children:[]},
+         {id:39,name:"Saipriya Pattnaik",role:"Sales Associate",sector:"Sales",tier:"mid",responsibilities:["Assist Sales Executives","Customer support","Product arrangement"],children:[]}
+       ]},
+      {id:4,name:"Vikram Yawel",role:"Assistant Manager",sector:"Wholesale",tier:"mgr",
+       responsibilities:["Wholesale operations management","Team supervision","Vendor & client coordination","Monthly wholesale targets"],
+       children:[
+         {id:50,name:"Ch Sandeep",role:"Wholesale Sales Executive",sector:"Wholesale",tier:"mid",responsibilities:["Wholesale client management","Order processing & dispatch","Client visits & relationship building"],children:[]},
+         {id:51,name:"Nihar Ranjan Badajena",role:"Wholesale Sales Executive",sector:"Wholesale",tier:"mid",responsibilities:["Wholesale client management","Order processing","Payment follow-up"],children:[]},
+         {id:52,name:"Jagannath Gouda",role:"Wholesale Sales Executive",sector:"Wholesale",tier:"mid",responsibilities:["Wholesale client management","New client acquisition","Order processing"],children:[]},
+         {id:60,name:"Vinod",role:"Security Guard",sector:"Support",tier:"sup",responsibilities:["Store security & access control","Entry & exit monitoring","Emergency response"],children:[]},
+         {id:61,name:"Iswari",role:"Sub Staff",sector:"Support",tier:"sup",responsibilities:["Housekeeping & cleanliness","General support tasks","Errand & delivery support"],children:[]},
+         {id:62,name:"Jyothi",role:"Sub Staff",sector:"Support",tier:"sup",responsibilities:["Housekeeping & cleanliness","General support tasks"],children:[]}
+       ]}
+    ]
+  }]
+};
+
+// ── SYNC STATUS ──────────────────────────────────────────────────────────────
+function setSyncStatus(type, msg) {
+  const bar = document.getElementById('syncBar');
+  bar.className = 'sync-bar ' + type;
+  bar.textContent = msg;
+}
+
+// ── FIREBASE REALTIME LISTEN ─────────────────────────────────────────────────
+onValue(orgRef, (snapshot) => {
+  const data = snapshot.val();
+  if (data) {
+    org = data;
+    const all = getAllNodes(org);
+    nextId = Math.max(...all.map(n => n.id)) + 1;
+  } else {
+    org = defaultOrg;
+    // Only write if admin is logged in
+    if (isAdmin) set(orgRef, org);
+  }
+  document.getElementById('loadingScreen').classList.add('hide');
+  setSyncStatus('synced', '🟢 Live – Real-time sync active');
+  renderTree();
+}, (err) => {
+  setSyncStatus('error', '🔴 Connection error');
+  document.getElementById('loadingScreen').classList.add('hide');
+  if (!org) { org = defaultOrg; renderTree(); }
+});
+
+// ── SAVE TO FIREBASE ─────────────────────────────────────────────────────────
+function saveToFirebase() {
+  setSyncStatus('syncing', '🔄 Saving to all users...');
+  set(orgRef, org)
+    .then(() => {
+      setSyncStatus('synced', '✅ Saved! All users updated instantly');
+      setTimeout(() => setSyncStatus('synced', '🟢 Live – Real-time sync active'), 3000);
+    })
+    .catch(err => setSyncStatus('error', '🔴 Save failed – ' + err.message));
+}
+
+// ── AUTH STATE ───────────────────────────────────────────────────────────────
+onAuthStateChanged(auth, (user) => {
+  if (user) {
+    isAdmin = true;
+    document.getElementById('accessBadge').className = 'badge badge-admin';
+    document.getElementById('accessLabel').textContent = '🔐 Admin Mode – Edit Enabled';
+    document.getElementById('btnLogin').style.display = 'none';
+    document.getElementById('adminTools').classList.add('show');
+    renderTree();
+  } else {
+    isAdmin = false;
+    document.getElementById('accessBadge').className = 'badge badge-view';
+    document.getElementById('accessLabel').textContent = '👁 View Only Mode';
+    document.getElementById('btnLogin').style.display = '';
+    document.getElementById('adminTools').classList.remove('show');
+    renderTree();
+  }
+});
+
+// ── RENDER ───────────────────────────────────────────────────────────────────
+function renderTree() {
+  const c = document.getElementById('orgTree');
+  c.innerHTML = '';
+  c.className = 'org' + (isAdmin ? ' admin-mode' : '');
+  if (org) c.appendChild(buildNode(org));
+}
+
+function buildNode(emp) {
+  const wrap = document.createElement('div');
+  wrap.style.cssText = 'display:flex;flex-direction:column;align-items:center;';
+  wrap.innerHTML = `<div class="node"><div class="card tier-${emp.tier}" onclick="openCard(${emp.id})">
+    <div class="edit-icon">✏</div>
+    <div class="cname">${emp.name}</div>
+    <div class="crole">${emp.role}</div>
+    <div class="csector">◈ ${emp.sector}</div>
+  </div></div>`;
+  const ch = emp.children || [];
+  if (!ch.length) return wrap;
+  const vl = document.createElement('div');
+  vl.className = 'vline'; vl.style.height = '20px';
+  wrap.appendChild(vl);
+  if (ch.length === 1) { wrap.appendChild(buildNode(ch[0])); return wrap; }
+  const groups = {};
+  ch.forEach(c => { if (!groups[c.sector]) groups[c.sector] = []; groups[c.sector].push(c); });
+  const secs = Object.keys(groups);
+  const row = document.createElement('div');
+  row.style.cssText = 'display:flex;align-items:flex-start;justify-content:center;flex-wrap:wrap;';
+  secs.forEach((sec, si) => {
+    const grp = document.createElement('div');
+    grp.style.cssText = 'display:flex;flex-direction:column;align-items:center;padding:0 8px;';
+    if (secs.length > 1) {
+      const lb = document.createElement('div'); lb.className = 'sec-lbl'; lb.textContent = sec; grp.appendChild(lb);
+    }
+    const col = document.createElement('div');
+    // Sales sector: 2-column grid layout
+    if (sec === 'Sales') {
+      col.className = 'sales-grid';
+      col.style.cssText = 'display:grid;grid-template-columns:repeat(2,1fr);gap:6px;align-items:start;';
+      groups[sec].forEach((child) => {
+        const cell = document.createElement('div');
+        cell.style.cssText = 'display:flex;flex-direction:column;align-items:center;';
+        cell.appendChild(buildNode(child));
+        col.appendChild(cell);
+      });
+    } else {
+      col.style.cssText = 'display:flex;flex-direction:column;align-items:center;';
+      groups[sec].forEach((child, ci) => {
+        col.appendChild(buildNode(child));
+        if (ci < groups[sec].length - 1) {
+          const v2 = document.createElement('div'); v2.className = 'vline'; v2.style.height = '8px'; col.appendChild(v2);
+        }
+      });
+    }
+    grp.appendChild(col); row.appendChild(grp);
+    if (si < secs.length - 1) {
+      const vd = document.createElement('div');
+      vd.style.cssText = 'width:1px;background:linear-gradient(to bottom,var(--p7),transparent);opacity:.35;align-self:stretch;margin:0 3px;';
+      row.appendChild(vd);
+    }
+  });
+  wrap.appendChild(row);
+  return wrap;
+}
+
+// ── CARD ─────────────────────────────────────────────────────────────────────
+window.openCard = function (id) {
+  currentEditId = id;
+  const emp = findNode(id, org);
+  isAdmin ? showEditModal(emp) : showViewModal(emp);
+};
+
+function showViewModal(emp) {
+  document.getElementById('modalContent').innerHTML = `
+    <h2>${emp.name}</h2>
+    <span class="tag tag-role">${emp.role}</span>
+    <span class="tag tag-sector">◈ ${emp.sector}</span>
+    <div class="view-info">
+      <div class="vi-row"><span class="vi-label">Full Name</span><span class="vi-val">${emp.name}</span></div>
+      <div class="vi-row"><span class="vi-label">Designation</span><span class="vi-val">${emp.role}</span></div>
+      <div class="vi-row"><span class="vi-label">Sector</span><span class="vi-val">${emp.sector}</span></div>
+      <div class="vi-row"><span class="vi-label">Responsibilities</span>
+        <ul class="resp-view-list">${(emp.responsibilities||[]).map(r=>`<li>${r}</li>`).join('')||'<li>—</li>'}</ul>
+      </div>
+    </div>
+    <div class="modal-btns" style="margin-top:12px;">
+      <button class="btn btn-cancel" onclick="closeOverlay()">Close</button>
+    </div>`;
+  showOverlay();
+}
+
+function showEditModal(emp) {
+  document.getElementById('modalContent').innerHTML = `
+    <h2>✏ Edit Employee</h2>
+    <span class="tag tag-admin">🔐 Admin Mode</span>
+    <div style="margin-top:12px;">
+      <label>Full Name</label><input id="eN" value="${emp.name}">
+      <label>Role / Designation</label><input id="eR" value="${emp.role}">
+      <label>Sector</label><input id="eS" value="${emp.sector}">
+      <label>Tier</label>
+      <select id="eT">
+        <option value="dir" ${emp.tier==='dir'?'selected':''}>Director</option>
+        <option value="stm" ${emp.tier==='stm'?'selected':''}>Store Manager</option>
+        <option value="mgr" ${emp.tier==='mgr'?'selected':''}>Floor / Asst Manager</option>
+        <option value="mis" ${emp.tier==='mis'?'selected':''}>MIS / Senior</option>
+        <option value="mid" ${emp.tier==='mid'?'selected':''}>Mid-level</option>
+        <option value="sup" ${emp.tier==='sup'?'selected':''}>Support Staff</option>
+      </select>
+      <label>Responsibilities</label>
+      <div class="resp-row" id="respRow">${(emp.responsibilities||[]).map((r,i)=>`<span class="resp-chip">${r}<button onclick="removeResp(${i})">×</button></span>`).join('')}</div>
+      <div class="resp-input-row"><input id="newResp" placeholder="Add responsibility..."><button onclick="addResp()">+</button></div>
+    </div>
+    <div class="modal-btns">
+      <button class="btn btn-save" onclick="saveEmp()">💾 Save & Sync All</button>
+      ${emp.id!==org.id?`<button class="btn btn-delete" onclick="deleteEmp(${emp.id})">🗑 Remove</button>`:''}
+      <button class="btn btn-cancel" onclick="closeOverlay()">Cancel</button>
+    </div>`;
+  showOverlay();
+}
+
+window.removeResp = function (idx) {
+  const emp = findNode(currentEditId, org);
+  emp.responsibilities.splice(idx, 1);
+  document.getElementById('respRow').innerHTML =
+    (emp.responsibilities||[]).map((r,i)=>`<span class="resp-chip">${r}<button onclick="removeResp(${i})">×</button></span>`).join('');
+};
+window.addResp = function () {
+  const inp = document.getElementById('newResp'), val = inp.value.trim(); if (!val) return;
+  const emp = findNode(currentEditId, org); emp.responsibilities.push(val); inp.value = '';
+  document.getElementById('respRow').innerHTML =
+    (emp.responsibilities||[]).map((r,i)=>`<span class="resp-chip">${r}<button onclick="removeResp(${i})">×</button></span>`).join('');
+};
+window.saveEmp = function () {
+  const emp = findNode(currentEditId, org);
+  emp.name   = document.getElementById('eN').value.trim() || emp.name;
+  emp.role   = document.getElementById('eR').value.trim() || emp.role;
+  emp.sector = document.getElementById('eS').value.trim() || emp.sector;
+  emp.tier   = document.getElementById('eT').value;
+  closeOverlay(); renderTree(); saveToFirebase();
+};
+window.deleteEmp = function (id) {
+  if (!confirm('Remove this employee from the chart?')) return;
+  const par = findParent(id, org, null);
+  if (par) par.children = par.children.filter(c => c.id !== id);
+  closeOverlay(); renderTree(); saveToFirebase();
+};
+
+// ── ADD EMPLOYEE ─────────────────────────────────────────────────────────────
+window.openAddModal = function () {
+  const opts = getAllNodes(org).map(n=>`<option value="${n.id}">${n.name} (${n.role})</option>`).join('');
+  document.getElementById('modalContent').innerHTML = `
+    <h2>➕ Add Employee</h2>
+    <span class="tag tag-admin">🔐 Admin Mode</span>
+    <div style="margin-top:12px;">
+      <label>Full Name</label><input id="aN" placeholder="Employee full name">
+      <label>Role / Designation</label><input id="aR" placeholder="e.g. Sales Executive">
+      <label>Sector</label><input id="aS" placeholder="Sales / Admin / CRM / Wholesale / Support">
+      <label>Tier</label>
+      <select id="aT">
+        <option value="dir">Director</option><option value="stm">Store Manager</option>
+        <option value="mgr">Floor / Asst Manager</option><option value="mis">MIS / Senior</option>
+        <option value="mid" selected>Mid-level</option><option value="sup">Support Staff</option>
+      </select>
+      <label>Reports To (Manager)</label><select id="aP">${opts}</select>
+      <label>Responsibilities (comma separated)</label>
+      <textarea id="aRes" placeholder="e.g. Sales targets, Customer support, Stock management"></textarea>
+    </div>
+    <div class="modal-btns">
+      <button class="btn btn-save" onclick="addEmp()">➕ Add & Sync All</button>
+      <button class="btn btn-cancel" onclick="closeOverlay()">Cancel</button>
+    </div>`;
+  showOverlay();
+};
+window.addEmp = function () {
+  const name = document.getElementById('aN').value.trim(), role = document.getElementById('aR').value.trim();
+  if (!name || !role) { alert('Name & Role required.'); return; }
+  const sector = document.getElementById('aS').value.trim() || 'General';
+  const tier   = document.getElementById('aT').value;
+  const pid    = parseInt(document.getElementById('aP').value);
+  const resp   = document.getElementById('aRes').value.trim();
+  const responsibilities = resp ? resp.split(',').map(s=>s.trim()).filter(Boolean) : [];
+  const par = findNode(pid, org); if (!par.children) par.children = [];
+  par.children.push({ id: nextId++, name, role, sector, tier, responsibilities, children: [] });
+  closeOverlay(); renderTree(); saveToFirebase();
+};
+
+// ── LOGIN / LOGOUT ───────────────────────────────────────────────────────────
+window.openLoginModal = function () {
+  document.getElementById('modalContent').innerHTML = `
+    <div class="login-box">
+      <div class="lock-icon">🔐</div>
+      <h2>Admin Login</h2>
+      <p style="font-size:.75rem;color:var(--p5);margin-bottom:14px;">Director & MIS Executive access only</p>
+      <label>Email</label>
+      <input type="email" id="pwEmail" placeholder="admin@vsrgold.com">
+      <label style="margin-top:8px;">Password</label>
+      <input type="password" id="pwInput" placeholder="Enter password"
+        onkeydown="if(event.key==='Enter') doLogin()">
+      <div class="login-err" id="loginErr">❌ Incorrect email or password.</div>
+      <div class="modal-btns" style="margin-top:14px;">
+        <button class="btn btn-save" onclick="doLogin()">Login</button>
+        <button class="btn btn-cancel" onclick="closeOverlay()">Cancel</button>
+      </div>
+    </div>`;
+  showOverlay();
+  setTimeout(() => document.getElementById('pwEmail')?.focus(), 300);
+};
+
+window.doLogin = function () {
+  const email = document.getElementById('pwEmail').value.trim();
+  const pw    = document.getElementById('pwInput').value;
+  signInWithEmailAndPassword(auth, email, pw)
+    .then(() => { closeOverlay(); })
+    .catch(() => {
+      document.getElementById('loginErr').classList.add('show');
+      document.getElementById('pwInput').value = '';
+    });
+};
+
+window.doLogout = function () {
+  if (!confirm('Logout from admin mode?')) return;
+  signOut(auth);
+};
+
+// ── UTILS ────────────────────────────────────────────────────────────────────
+function findNode(id,n){if(n.id===id)return n;for(const c of(n.children||[])){const f=findNode(id,c);if(f)return f;}return null;}
+function findParent(id,n,p){if(n.id===id)return p;for(const c of(n.children||[])){const f=findParent(id,c,n);if(f)return f;}return null;}
+function getAllNodes(n,a=[]){a.push(n);(n.children||[]).forEach(c=>getAllNodes(c,a));return a;}
+window.showOverlay  = () => document.getElementById('overlay').classList.add('show');
+window.closeOverlay = () => document.getElementById('overlay').classList.remove('show');
+window.closeModal   = (e) => { if(e.target===document.getElementById('overlay')) closeOverlay(); };
+window.toggleLegend = () => document.getElementById('legendPanel').classList.toggle('show');
+</script>
+</body>
+</html>
